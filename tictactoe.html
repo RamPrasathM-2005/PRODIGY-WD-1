@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: #f5f5f5;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: #4a4a4a;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .cell {
+            width: 100px;
+            height: 100px;
+            background-color: #fff;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s ease;
+        }
+
+        .cell:hover {
+            background-color: #f0f0f0;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .cell.x {
+            color: #e74c3c;
+        }
+
+        .cell.o {
+            color: #3498db;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        button:active {
+            transform: translateY(2px);
+        }
+
+        .winning-cell {
+            background-color: #f8f9a4;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.8; }
+            100% { opacity: 1; }
+        }
+
+        @media (max-width: 400px) {
+            .board {
+                grid-template-columns: repeat(3, 80px);
+                grid-template-rows: repeat(3, 80px);
+            }
+
+            .cell {
+                width: 80px;
+                height: 80px;
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Tic-Tac-Toe</h1>
+    <div class="status" id="status">X's Turn</div>
+
+    <div class="board" id="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+    </div>
+
+    <div class="controls">
+        <select id="mode-select">
+            <option value="pvp">Player vs Player</option>
+            <option value="ai">Player vs AI</option>
+        </select>
+        <button id="reset-button">Reset Game</button>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const gameState = {
+                board: Array(9).fill(''),
+                currentPlayer: 'X',
+                gameOver: false,
+                winningCombination: null,
+                mode: 'pvp'
+            };
+
+            const boardElement = document.getElementById('board');
+            const cells = document.querySelectorAll('.cell');
+            const statusElement = document.getElementById('status');
+            const resetButton = document.getElementById('reset-button');
+            const modeSelect = document.getElementById('mode-select');
+
+            const winningCombinations = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                [0, 4, 8], [2, 4, 6]
+            ];
+
+            function initGame() {
+                gameState.board = Array(9).fill('');
+                gameState.currentPlayer = 'X';
+                gameState.gameOver = false;
+                gameState.winningCombination = null;
+                cells.forEach(cell => {
+                    cell.textContent = '';
+                    cell.classList.remove('x', 'o', 'winning-cell');
+                });
+                updateStatus();
+                if (gameState.mode === 'ai' && gameState.currentPlayer === 'O') {
+                    makeAIMove();
+                }
+            }
+
+            function handleCellClick(index) {
+                if (gameState.board[index] !== '' || gameState.gameOver) return;
+
+                gameState.board[index] = gameState.currentPlayer;
+                updateCell(index);
+
+                if (checkWin()) {
+                    gameState.gameOver = true;
+                    highlightWinningCombination();
+                    updateStatus(`${gameState.currentPlayer} Wins!`);
+                } else if (checkDraw()) {
+                    gameState.gameOver = true;
+                    updateStatus("It's a Draw!");
+                } else {
+                    gameState.currentPlayer = gameState.currentPlayer === 'X' ? 'O' : 'X';
+                    updateStatus();
+                    if (gameState.mode === 'ai' && gameState.currentPlayer === 'O') {
+                        setTimeout(makeAIMove, 500);
+                    }
+                }
+            }
+
+            function makeAIMove() {
+                if (gameState.gameOver) return;
+                const emptyIndices = gameState.board.map((val, i) => val === '' ? i : null).filter(i => i !== null);
+                const randomIndex = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+                handleCellClick(randomIndex);
+            }
+
+            function updateCell(index) {
+                const cell = cells[index];
+                cell.textContent = gameState.board[index];
+                cell.classList.add(gameState.board[index].toLowerCase());
+            }
+
+            function checkWin() {
+                for (const [a, b, c] of winningCombinations) {
+                    if (gameState.board[a] && gameState.board[a] === gameState.board[b] && gameState.board[a] === gameState.board[c]) {
+                        gameState.winningCombination = [a, b, c];
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function checkDraw() {
+                return gameState.board.every(cell => cell !== '');
+            }
+
+            function highlightWinningCombination() {
+                if (gameState.winningCombination) {
+                    gameState.winningCombination.forEach(index => cells[index].classList.add('winning-cell'));
+                }
+            }
+
+            function updateStatus(message) {
+                statusElement.textContent = message || `${gameState.currentPlayer}'s Turn`;
+            }
+
+            cells.forEach(cell => {
+                cell.addEventListener('click', () => {
+                    const index = parseInt(cell.getAttribute('data-index'));
+                    handleCellClick(index);
+                });
+            });
+
+            resetButton.addEventListener('click', initGame);
+            modeSelect.addEventListener('change', (e) => {
+                gameState.mode = e.target.value;
+                initGame();
+            });
+
+            initGame();
+        });
+    </script>
+</body>
+</html>
